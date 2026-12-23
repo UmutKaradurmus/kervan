@@ -5,8 +5,14 @@ import { open, pause, screen, snapshot, start, waitFor } from './helpers.mjs';
 const PHONE = { width: 390, height: 780, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
 const view = (page) => page.$eval('#ui', (u) => u.dataset.view);
 const visible = (page, selector) => page.waitForSelector(selector, { visible: true });
-const click = async (page, selector) => (await visible(page, selector)).click();
-const tap = async (page, selector) => (await visible(page, selector)).tap();
+/** The menu may be drawn again between finding a button and pressing it: look for it once more then. */
+const press = async (page, selector, how) => {
+  for (let i = 0; ; i++) {
+    try { await (await visible(page, selector))[how](); return; } catch (error) { if (i === 4 || !/detached|not clickable/i.test(error.message)) throw error; }
+  }
+};
+const click = (page, selector) => press(page, selector, 'click');
+const tap = (page, selector) => press(page, selector, 'tap');
 const walkOn = (page) => page.evaluate(() => window.__game.tick(600));
 const next = async (page, name) => waitFor(page, `${name} view`, (n) => document.getElementById('ui').dataset.view === n, name);
 
