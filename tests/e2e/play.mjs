@@ -66,6 +66,17 @@ export default [
       await page.evaluate(() => window.__game.setManual(true));
       await tap(page, '[data-key="buy-4-0"]');
       assert.equal((await snapshot(page)).cargo[4], 1);
+      // The tap that ended the journey must not press what appears under it. Pressed in the very frame the result
+      // appears: anything sent from outside can arrive after the guard on a slow machine.
+      const pressed = page.evaluate(() => new Promise((done) => {
+        const look = () => {
+          const button = document.querySelector('[data-act=play]');
+          if (window.__game.screen !== 'result' || !button?.offsetParent) { requestAnimationFrame(look); return; }
+          button.click();
+          done(window.__game.screen);
+        };
+        look();
+      }));
       for (let i = 0; i < 220; i++) {
         const now = await view(page);
         if (now === 'result' || (now === 'market' && (await snapshot(page)).town === 16)) break;
@@ -87,10 +98,7 @@ export default [
         await screen(page, 'result');
         assert.equal((await snapshot(page)).end, 'arrived');
       } else await screen(page, 'result');
-      // The tap that ended the journey must not press what appears under it.
-      // Pressed inside the page, so that a slow machine cannot let the guard run out first.
-      await page.$eval('[data-act=play]', (b) => b.click());
-      assert.equal(await page.evaluate(() => window.__game.screen), 'result');
+      assert.equal(await pressed, 'result');
       await pause(600);
       await tap(page, '[data-act=menu]');
       await screen(page, 'menu');
